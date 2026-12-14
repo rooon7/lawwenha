@@ -73,6 +73,11 @@ h2.sec{font:700 1.2rem var(--display);margin:0}
 .paper canvas{display:block;width:100%;height:auto;aspect-ratio:1;touch-action:manipulation;cursor:crosshair}
 .cap.hint{opacity:.55;font-weight:400;font-size:1rem}
 .cap{min-height:3.4em;font:700 1.35rem/1.5 var(--script);text-align:center;padding:12px 4px 2px;text-wrap:balance}
+.capQ{display:block;font:400 .92rem/1.6 var(--body);color:var(--muted);margin-bottom:6px}
+.capA{display:block;font:700 1.35rem/1.55 var(--script);color:var(--fg)}
+.capLit{display:block;font:400 1.05rem/1.7 var(--script);color:var(--gold);margin-top:6px}
+.recv .capA{color:#FFFDF8}
+.recv .capLit{color:#E8C874}
 .nav{display:flex;gap:8px;flex-wrap:wrap}
 .nav button{width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:var(--surface);font-weight:700;position:relative}
 .nav button[aria-current="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
@@ -182,7 +187,7 @@ body:has(#play:not([hidden])) .tabs{display:none}
 
 .soul{min-height:3em;text-align:center;font:700 1.18rem/1.9 "Amiri","Reem Kufi",serif;color:#7A2A55;padding:4px 18px 10px;opacity:0;transform:translateY(6px);transition:opacity .9s ease,transform .9s ease;text-wrap:balance}
 .soul.on{opacity:1;transform:none}
-.soul::before{content:"\2766";display:block;font-size:1.1rem;color:#C9A24B;line-height:1.2}
+.soul::before{content:"\2764";display:block;font-size:1.1rem;color:#C9A24B;line-height:1.2}
 .recv .soul{color:#F0DDB0}
 .cap.pop{animation:capPop .7s ease}
 @keyframes capPop{0%{transform:scale(.96)}50%{transform:scale(1.04)}100%{transform:none}}
@@ -591,6 +596,43 @@ function $(id){return document.getElementById(id)}
 function hex2u(h){var n=parseInt(h.slice(1),16);return(255<<24|(n&255)<<16|((n>>8)&255)<<8|((n>>16)&255))>>>0}
 // Close only hairline breaks (at most four analysis pixels after line enhancement).
 // Used in the fill barrier mask; original visible artwork is preserved separately.
+
+function inkLeakRatio(alpha,size){
+  var n=size*size,seen=new Uint8Array(n),stack=new Int32Array(n),total=0,best=0,i,p,x,y,tail,q;
+  for(i=0;i<n;i++){
+    if(seen[i]||alpha[i]>=128)continue;
+    tail=0;stack[tail++]=i;seen[i]=1;var area=0,touch=0;
+    while(tail>0){
+      p=stack[--tail];area++;x=p%size;y=(p/size)|0;
+      if(x===0||y===0||x===size-1||y===size-1)touch=1;
+      if(x>0){q=p-1;if(!seen[q]&&alpha[q]<128){seen[q]=1;stack[tail++]=q}}
+      if(x<size-1){q=p+1;if(!seen[q]&&alpha[q]<128){seen[q]=1;stack[tail++]=q}}
+      if(y>0){q=p-size;if(!seen[q]&&alpha[q]<128){seen[q]=1;stack[tail++]=q}}
+      if(y<size-1){q=p+size;if(!seen[q]&&alpha[q]<128){seen[q]=1;stack[tail++]=q}}
+    }
+    total+=area;if(touch&&area>best)best=area;
+  }
+  return total?best/total:1;
+}
+function closeInkGapsRadius(alpha,size,r){
+  var n=size*size,a=new Uint8Array(n),b=new Uint8Array(n),cc=new Uint8Array(n),x,y,k,p,v;
+  for(p=0;p<n;p++)a[p]=alpha[p]>=112?1:0;
+  for(y=0;y<size;y++)for(x=0;x<size;x++){v=0;for(k=-r;k<=r;k++)if(x+k>=0&&x+k<size&&a[y*size+x+k]){v=1;break}b[y*size+x]=v}
+  for(y=0;y<size;y++)for(x=0;x<size;x++){v=0;for(k=-r;k<=r;k++)if(y+k>=0&&y+k<size&&b[(y+k)*size+x]){v=1;break}cc[y*size+x]=v}
+  for(y=0;y<size;y++)for(x=0;x<size;x++){v=1;for(k=-r;k<=r;k++)if(x+k<0||x+k>=size||!cc[y*size+x+k]){v=0;break}b[y*size+x]=v}
+  for(y=r;y<size-r;y++)for(x=r;x<size-r;x++){v=1;for(k=-r;k<=r;k++)if(!b[(y+k)*size+x]){v=0;break}p=y*size+x;if(v&&alpha[p]<128)alpha[p]=255}
+  return alpha;
+}
+function closeInkGapsAdaptive(alpha,size){
+  var best=null,bestLeak=2,i,out,leak;
+  for(i=2;i<=6;i++){
+    out=closeInkGapsRadius(new Uint8Array(alpha),size,i);
+    leak=inkLeakRatio(out,size);
+    if(!best||leak<bestLeak){best=out;bestLeak=leak}
+    if(leak<=0.30)break;
+  }
+  return best||alpha;
+}
 function closeInkGaps(alpha,size){
   var n=size*size,a=new Uint8Array(n),b=new Uint8Array(n),c=new Uint8Array(n),r=2,x,y,k,p,v;
   for(p=0;p<n;p++)a[p]=alpha[p]>=112?1:0;
@@ -749,7 +791,7 @@ function build(i){
     // Analyse faint contours separately: do not turn the visible drawing into thick ink.
     var edge=fillMask.slice();
     for(yy=1;yy<W-1;yy++)for(xx=1;xx<W-1;xx++){j=yy*W+xx;if(fillMask[j]||fillMask[j-1]||fillMask[j+1]||fillMask[j-W]||fillMask[j+W])edge[j]=255}
-    fillMask=closeInkGaps(edge,W);
+    fillMask=closeInkGapsAdaptive(edge,W);
     for(j=0;j<al2.length;j++){px[j*4]=23;px[j*4+1]=21;px[j*4+2]=43;px[j*4+3]=al2[j]}
     c.putImageData(sd,0,0);
   }else ART[sc.art](c,rng(sc.seed));
@@ -793,13 +835,18 @@ function soulShow(){var e=$("soul");if(!e||cur>=book.scenes.length)return;e.text
 var _ac=null;
 function chime(n){try{_ac=_ac||new (window.AudioContext||window.webkitAudioContext)();var t=_ac.currentTime,f=n?[659,880,1175]:[523,659,784,1047,1319];f.forEach(function(h,i){var o=_ac.createOscillator(),g=_ac.createGain();o.type="sine";o.frequency.value=h;g.gain.setValueAtTime(0,t+i*.12);g.gain.linearRampToValueAtTime(.11,t+i*.12+.03);g.gain.exponentialRampToValueAtTime(.0008,t+i*.12+1.1);o.connect(g);g.connect(_ac.destination);o.start(t+i*.12);o.stop(t+i*.12+1.2)})}catch(e){}}
 
-function capReset(){capId++;var P=pg[cur],c=$("cap");c.classList.toggle("hint",!P.capDone);c.textContent=P.capDone?book.scenes[cur].cap:S[lang].capHint;soulSync()}
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}
+function capParts(i){var q=Q[i]||{ar:{l:""},en:{l:""}},ans=(book&&book.raw&&book.raw[q.id])||"",lit=(book&&book.scenes&&book.scenes[i]&&book.scenes[i].lit)||"";return {q:(q[lang]&&q[lang].l)||"",a:String(ans),lit:String(lit)}}
+function capHTML(i){var p=capParts(i),h='<span class="capQ">'+esc(p.q)+'</span><span class="capA">'+esc(p.a)+'</span>';if(p.lit)h+='<span class="capLit">('+esc(p.lit)+')</span>';return h}
+function capReset(){capId++;var P=pg[cur],c=$("cap");c.classList.toggle("hint",!P.capDone);if(P.capDone){c.innerHTML=capHTML(cur)}else{c.textContent=S[lang].capHint}soulSync()}
 function capSync(){
   if(cur>=book.scenes.length)return;var P=pg[cur];if(P.capDone||frac(cur)<TH)return;
-  P.capDone=true;var c=$("cap"),t=book.scenes[cur].cap,id=++capId,k=0;c.classList.remove("hint");c.textContent="";
+  P.capDone=true;var c=$("cap"),id=++capId,k=0,cid=cur;c.classList.remove("hint");c.innerHTML=capHTML(cid);
+  var A=c.querySelector(".capA"),Lx=c.querySelector(".capLit"),t=A?A.textContent:"";if(A)A.textContent="";if(Lx)Lx.style.visibility="hidden";
   var rm=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if(rm){c.textContent=t;soulShow();return}
-  (function ty(){if(id!==capId)return;k++;c.textContent=t.slice(0,k);if(k<t.length)setTimeout(ty,55);else soulShow()})()
+  function doneLit(){if(Lx)Lx.style.visibility="visible";soulSync()}
+  if(rm){if(A)A.textContent=t;doneLit();soulShow();return}
+  (function ty(){if(id!==capId||!A)return;k++;A.textContent=t.slice(0,k);if(k<t.length)setTimeout(ty,55);else{doneLit();soulShow()}})()
 }
 function progress(){
   var d=S[lang];
@@ -1016,7 +1063,7 @@ function genScenes(done){
  readiness.then(function(ready){if(!ready){AI=false;showGenerationIssue("unavailable");return}AI=true;tick();pump()});
 }
 $("f").addEventListener("submit",function(e){
- e.preventDefault();if(GenerationBusy||PaymentBusy||CheckoutBusy)return;
+ e.preventDefault();var _miss=Q.filter(function(q){return !String(($(q.id)||{}).value||"").trim()});if(_miss.length){var _e=$(_miss[0].id);_e.setCustomValidity(lang==="ar"?"اكتب إجابتك عن هذا السؤال قبل المتابعة":"Please answer this question first");_e.reportValidity();_e.scrollIntoView({block:"center",behavior:"auto"});setTimeout(function(){_e.setCustomValidity("")},3000);return}if(!String(($("to")||{}).value||"").trim()){$("to").setCustomValidity(lang==="ar"?"اكتب اسم المُهدى إليه":"Recipient name required");$("to").reportValidity();setTimeout(function(){$("to").setCustomValidity("")},3000);return}if(!String(($("from")||{}).value||"").trim()){$("from").setCustomValidity(lang==="ar"?"اكتب اسمك":"Your name required");$("from").reportValidity();setTimeout(function(){$("from").setCustomValidity("")},3000);return}if(GenerationBusy||PaymentBusy||CheckoutBusy)return;
  if(!requireGiftAudio()){$("sa").closest(".f").scrollIntoView({block:"center",behavior:"auto"});return}
  prepareBookKeepingScenes();cur=0;genScenes(function(){showTab(true);window.scrollTo(0,0)});
 });
@@ -1679,7 +1726,7 @@ $("pdf").onclick=function(){
       build(i);P=pdfPage();c=P[0];x=P[1];
       x.drawImage(pg[i].art,0,0,W,W,90,130,1060,1060);
       x.save();x.globalCompositeOperation="destination-over";x.fillStyle="#fff";x.fillRect(90,130,1060,1060);x.restore();
-      x.fillStyle="#17152B";pdfText(x,book.scenes[i].cap,1340,56,1000,86);
+      var _cp=capParts(i);x.fillStyle="#6B6888";x.font="400 32px "+FL;pdfText(x,_cp.q,1340,40,1000,42);x.fillStyle="#17152B";pdfText(x,_cp.a,1340-40,56,1000,86);if(_cp.lit){x.fillStyle="#B98B2E";pdfText(x,"("+_cp.lit+")",1340-100,50,1000,48)}
       x.direction="ltr";x.font="400 28px sans-serif";x.fillStyle="#6B6888";x.fillText(String(i+1)+" / "+book.scenes.length,620,1650);pages.push(c);
     }
     P=pdfPage();c=P[0];x=P[1];x.font="500 56px "+'"Aref Ruqaa","Reem Kufi",serif';x.direction=/[\u0600-\u06FF]/.test(book.to)?"rtl":"ltr";x.fillText(d.toLbl(book.to),620,520);
