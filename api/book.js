@@ -37,7 +37,8 @@ module.exports = async (req, res) => {
   if (!L.UUID.test(q.id || "")) return res.status(400).json({ error: "bad_id" });
   const book = await L.getBook(q.id);
   if (!book || !L.sameKey(book.key, q.key)) return res.status(403).json({ error: "forbidden" });
-  if (book.paid) return res.status(409).json({ error: "already_paid" });
+  const _repairScene = q.kind === "scene" && q.idx !== undefined && book.paid;
+  if (book.paid && !_repairScene) return res.status(409).json({ error: "already_paid" });
   const m = /^data:([\w\/+.-]+);base64,(.+)$/s.exec(String(b.image || b.audio || ""));
   if (!m) return res.status(400).json({ error: "bad_data" });
   const buf = Buffer.from(m[2], "base64");
