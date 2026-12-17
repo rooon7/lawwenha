@@ -1960,6 +1960,7 @@ function handleCancelled(){
  var p=getPending();if(p){lang=p.lang==="en"?"en":"ar";applyLang()}
  receipt("cancelled","",function(){if(p&&p.id&&p.key)startCheckout(p.id,p.key);else{Receipt=null;hideSenderPreview();$("done").hidden=true;document.body.classList.remove("sender-proof");showTab(false)}});
 }
+function showMissingScenes(n){var m=document.getElementById("scenesMissing");if(m)m.remove();m=document.createElement("div");m.id="scenesMissing";m.setAttribute("role","alert");m.style.cssText="position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(15,44,36,.94);color:#F2EBDD;text-align:center;font-family:Tahoma,Arial,sans-serif";var ar=document.documentElement.lang!=="en";m.innerHTML='<div style="max-width:360px"><h2 style="font-size:20px;margin:0 0 10px">'+(ar?"تعذّر تحميل صور الكتاب":"Some book images did not load")+'</h2>'+'<p style="font-size:14px;line-height:1.9;margin:0 0 18px">'+(ar?("لم نتمكن من تحميل "+n+" من صور المشاهد. طلبك ودفعك محفوظان — أعدي المحاولة بعد التأكد من الاتصال."):("We could not load "+n+" scene images. Your order and payment are safe — try again on a stable connection."))+'</p>'+'<button id="retryScenes" style="background:#C9962B;color:#0F2C24;border:0;border-radius:10px;padding:12px 22px;font-weight:bold;font-size:15px">'+(ar?"إعادة محاولة التحميل":"Retry loading")+'</button></div>';document.body.appendChild(m);document.getElementById("retryScenes").onclick=function(){m.remove();location.reload()};}
 function loadRecipient(id){
   RECV=true;$("app").classList.add("recv");document.body.classList.add("recvb");
   fetch("/api/book?id="+encodeURIComponent(id)).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error("nf");return j})}).then(function(j){
@@ -1969,8 +1970,9 @@ function loadRecipient(id){
     Q.forEach(function(qq,i){book.scenes.push({art:qq.art,cap:qq[lang].c(book.raw[qq.id]||""),seed:i*31+7,src:j.scenes[i]})});
     if(j.audio)Sec.url=j.audio;
     var _mv=(j.answers&&j.answers.music)||"none"; if(j.musicCustom){Mus.custom=j.musicCustom;if("none"===_mv)_mv="custom"} Mus.pick=_mv; customMusicOption();$("ms").value=(_mv==="none"?"none":_mv); readStyle();updMus();
-    return Promise.all(j.scenes.map(function(u,i){return new Promise(function(res){var im=new Image();im.crossOrigin="anonymous";im.onload=function(){book.scenes[i].img=im;res()};im.onerror=function(){res()};im.src=u})}));
-  }).then(function(){pg=[];cur=0;showTab(true)}).catch(function(){showDone(S[lang].notFound,"")});
+    book._missing=0;
+    return Promise.all(j.scenes.map(function(u,i){return new Promise(function(res){var im=new Image();im.crossOrigin="anonymous";im.onload=function(){book.scenes[i].img=im;res()};im.onerror=function(){book._missing++;res()};im.src=u})}));
+  }).then(function(){if(book._missing>0)return showMissingScenes(book._missing);pg=[];cur=0;showTab(true)}).catch(function(){showDone(S[lang].notFound,"")});
 }
 var JSPDF_SRC="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js";
 function loadJsPdf(){return new Promise(function(res,rej){if(window.jspdf)return res(window.jspdf.jsPDF);var s=document.createElement("script");s.src=JSPDF_SRC;s.onload=function(){res(window.jspdf.jsPDF)};s.onerror=function(){rej(new Error("pdf"))};document.head.appendChild(s)})}
