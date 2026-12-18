@@ -353,7 +353,7 @@ body:has(#gen:not([hidden])) .hero{display:none!important}
       <div class="f"><label class="lbl" for="sec" data-t="sec">رسالة السر (تظهر في الصفحة الأخيرة)</label><input class="in" id="sec" maxlength="120" required></div>
       <div class="f"><label class="lbl" for="sig" data-t="sig">سطر ختام تكتبه بنفسك (اختياري)</label><input class="in" id="sig" maxlength="60"></div>
       <div class="f"><label class="lbl" for="sa" data-t="sa">مقطع الإهداء أو تسجيل شاشة (مطلوب)</label>
-        <div class="row"><input class="in" id="sa" type="file" accept="audio/*,video/*" aria-describedby="saGuide audInfo" style="flex:1 1 180px"><button class="btn alt" id="rec" type="button"></button></div>
+        <div class="row"><input class="in" id="sa" type="file" accept="audio/*,video/*,.mov,.mp4,.m4v,.webm,.3gp,.m4a,.mp3,.aac,.wav,.caf" aria-describedby="saGuide audInfo" style="flex:1 1 180px"><button class="btn alt" id="rec" type="button"></button></div>
         <div class="lbl" id="saGuide" data-t="saGuide" style="font-weight:400">MP3 أو M4A أو تسجيل شاشة · حتى ٩٠ ثانية · الصوت النهائي حتى ٢.٤ ميجا</div>
         <div class="lbl" id="recS" style="font-weight:400" role="status"></div><div class="lbl" id="audInfo" style="font-weight:600" role="status"></div><button class="btn alt" id="audRetry" type="button" hidden>أعد المحاولة</button><audio id="sap" controls hidden style="width:100%"></audio>
         <div class="lbl" style="font-weight:400" data-t="saN">تُشغَّل لما تنفتح الصفحة الأخيرة مع رسالتك. التسجيل المباشر يشتغل في الموقع بعد النشر، وإذا ما اشتغل ارفع ملف صوتي.</div></div>
@@ -1832,7 +1832,7 @@ function failGiftAudio(code){GiftAudio.state="error";GiftAudio.error=code;refres
 function chooseGiftAudio(file,origin){
  resetGiftAudio();$("recS").textContent="";
  if(!file)return;
- if(!/^(audio|video)\//i.test(file.type||"")){failGiftAudio("audioType");$("sa").value="";return}
+ var _t=String(file.type||"");if(!_t){var _n=String(file.name||"").toLowerCase();if(/\.(mp4|mov|m4v|webm|3gp|mkv|avi)$/.test(_n))_t="video/mp4";else if(/\.(mp3|m4a|aac|wav|ogg|caf|opus)$/.test(_n))_t="audio/mpeg";}file=Object.assign(Object.create(Object.getPrototypeOf(file)),file,{type:_t});if(!/^(audio|video)\//i.test(file.type||"")){failGiftAudio("audioType");$("sa").value="";return}
  if(file.size>GIFT_AUDIO_ORIGINAL_MAX){failGiftAudio("audioOriginal");$("sa").value="";return}
  if(!file.size){failGiftAudio("audioRead");$("sa").value="";return}
  GiftAudio.origin=origin||"file";Sec.url=URL.createObjectURL(file);
