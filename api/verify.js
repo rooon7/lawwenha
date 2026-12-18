@@ -16,7 +16,6 @@ module.exports = async (req, res) => {
   let emailed = !!book.sent;
   if (!book.sent && L.env("RESEND_API_KEY") && L.env("FROM_EMAIL")) {
     const en = book.lang === "en", from = L.esc(book.from_name || (en ? "someone who loves you" : "شخص يحبك")), to = L.esc(book.to_name || "");
-    const subject = en ? "A gift is waiting for you" : "وصلتك هدية خاصة";
     const fromName = en ? "Lawwenha" : "لوّنها";
     const subject = en ? "Your colouring book is ready" : "كتاب التلوين الخاص بك جاهز";
     const text = en
