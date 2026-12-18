@@ -1319,7 +1319,7 @@ function genScenes(done){
  var checkCtl=AI?null:new AbortController(),checkTimer=checkCtl?setTimeout(function(){checkCtl.abort()},90000):0;
  var readiness=AI?Promise.resolve(true):fetch("/api/scene",{signal:checkCtl.signal}).then(function(r){return r.json().then(function(j){return r.ok&&j.ready===true})}).catch(function(){return false});
  readiness=readiness.then(function(ready){clearTimeout(checkTimer);return ready});
- readiness.then(function(ready){if(!ready){AI=false;showGenerationIssue("unavailable");return}AI=true;tick();pump()});
+ readiness.then(function(ready){if(!ready){AI=false;releaseGenerationLock();showGenerationIssue("unavailable");return}AI=true;tick();pump()});
 }
 $("f").addEventListener("submit",function(e){
  e.preventDefault();if(GenerationBusy||PaymentBusy||CheckoutBusy)return;
