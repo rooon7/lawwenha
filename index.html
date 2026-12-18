@@ -1324,7 +1324,7 @@ function genScenes(done){
 $("f").addEventListener("submit",function(e){
  e.preventDefault();if(GenerationBusy||PaymentBusy||CheckoutBusy)return;
  if(!validateGiftForm(true))return;
- if(!requireGiftAudio()){$("sa").closest(".f").scrollIntoView({block:"center",behavior:"auto"});return}
+ if(!requireGiftAudio()){var fe=$("formError");if(fe){fe.hidden=false;fe.textContent=$("audInfo").textContent||(lang==="en"?"Add the gift audio clip first.":"أضيفي مقطع الإهداء أولاً")}$("sa").closest(".f").scrollIntoView({block:"center",behavior:"auto"});return}
  prepareBookKeepingScenes();cur=0;genScenes(function(){showTab(true);window.scrollTo(0,0)});
 });
 $("tMake").onclick=function(){GenerationIssue="";$("gen").hidden=true;showTab(false)};
