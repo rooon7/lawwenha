@@ -1832,7 +1832,7 @@ function failGiftAudio(code){GiftAudio.state="error";GiftAudio.error=code;refres
 function chooseGiftAudio(file,origin){
  resetGiftAudio();$("recS").textContent="";
  if(!file)return;
- var _t=String(file.type||"");if(!_t){var _n=String(file.name||"").toLowerCase();if(/\.(mp4|mov|m4v|webm|3gp|mkv|avi)$/.test(_n))_t="video/mp4";else if(/\.(mp3|m4a|aac|wav|ogg|caf|opus)$/.test(_n))_t="audio/mpeg";}file=Object.assign(Object.create(Object.getPrototypeOf(file)),file,{type:_t});if(!/^(audio|video)\//i.test(file.type||"")){failGiftAudio("audioType");$("sa").value="";return}
+ var _t=String(file.type||"");if(!_t){var _n=String(file.name||"").toLowerCase();if(/\.(mp4|mov|m4v|webm|3gp|mkv|avi)$/.test(_n))_t="video/mp4";else if(/\.(mp3|m4a|aac|wav|ogg|caf|opus)$/.test(_n))_t="audio/mpeg";}if(!file.type&&_t)file=file.slice(0,file.size,_t);if(!/^(audio|video)\//i.test(file.type||"")){failGiftAudio("audioType");$("sa").value="";return}
  if(file.size>GIFT_AUDIO_ORIGINAL_MAX){failGiftAudio("audioOriginal");$("sa").value="";return}
  if(!file.size){failGiftAudio("audioRead");$("sa").value="";return}
  GiftAudio.origin=origin||"file";Sec.url=URL.createObjectURL(file);
